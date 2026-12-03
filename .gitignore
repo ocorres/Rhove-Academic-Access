@@ -1,0 +1,12 @@
+.DS_Store
+.build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcresult/
+*.log
+.swiftpm/
+# Supabase CLI local state and secrets
+supabase/.temp/
+supabase/.branches/
+supabase/.env*
