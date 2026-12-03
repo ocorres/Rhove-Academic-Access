@@ -1,0 +1,293 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// Hosted project address and the client-safe publishable key. Row level security protects the data;
+/// the publishable key only identifies the project. Never put a secret/service key in the app.
+struct SupabaseConfig: Equatable {
+    var url: URL
+    var publishableKey: String
+}
+
+/// Minimal HTTP seam so requests can be verified in unit tests without a network.
+protocol HTTPTransport {
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse)
+}
+
+struct URLSessionTransport: HTTPTransport {
+    var session: URLSession = .shared
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        try await withCheckedThrowingContinuation { continuation in
+            session.dataTask(with: request) { data, response, error in
+                if let error { continuation.resume(throwing: error); return }
+                guard let http = response as? HTTPURLResponse else {
+                    continuation.resume(throwing: URLError(.badServerResponse)); return
+                }
+                continuation.resume(returning: (data ?? Data(), http))
+            }.resume()
+        }
+    }
+}
+
+/// Where the signed-in session is kept between launches (the Keychain in the app, memory in tests).
+protocol SessionStoring {
+    func load() -> AuthSession?
+    func save(_ session: AuthSession?)
+}
+
+/// A signed-in Supabase Auth session.
+struct AuthSession: Codable, Equatable {
+    var accessToken: String
+    var refreshToken: String
+    var expiresAt: Date
+    var userID: UUID
+    var email: String
+
+    func needsRefresh(now: Date = Date()) -> Bool { expiresAt.timeIntervalSince(now) < 60 }
+}
+
+/// Failures from Supabase Auth or the Data API, with the messages the class test cases expect.
+enum BackendError: Error, Equatable {
+    case offline
+    case server(status: Int, code: String?, message: String)
+    case confirmationRequired
+    case notSignedIn
+
+    /// Network problems and temporary server errors are retried; rejected data is not.
+    var isRetryable: Bool {
+        switch self {
+        case .offline: return true
+        case .server(let status, _, _): return status == 429 || status == 502 || status == 503 || status == 504
+        default: return false
+        }
+    }
+
+    var userMessage: String {
+        switch self {
+        case .offline: return "Rove is having trouble connecting. Try again later."
+        case .confirmationRequired: return "Check your email to confirm your account, then log in."
+        case .notSignedIn: return "Session expired. Please log in again."
+        case .server(let status, let code, let message):
+            let lower = message.lowercased()
+            switch code ?? "" {
+            case "invalid_credentials", "invalid_grant": return "Incorrect email or password."
+            case "user_already_exists", "email_exists": return "This email is already registered."
+            case "weak_password": return "Password must be at least 8 characters and include a number and a symbol."
+            case "email_not_confirmed": return "Confirm your email address, then log in."
+            case "over_request_rate_limit", "over_email_send_rate_limit": return "Too many attempts. Try again later."
+            case "session_expired", "session_not_found", "refresh_token_not_found", "refresh_token_already_used", "bad_jwt":
+                return "Session expired. Please log in again."
+            case "23505" where lower.contains("username"): return "This username is already taken."
+            case "23514" where lower.contains("username"): return "Username must be 3 to 20 characters."
+            default:
+                if lower.contains("too many attempts") { return message }
+                if status == 401 { return "Session expired. Please log in again." }
+                if status >= 500 { return "Rove is having trouble connecting. Try again later." }
+                return message.isEmpty ? "Something went wrong. Please try again." : message
+            }
+        }
+    }
+
+    static func parse(status: Int, data: Data) -> BackendError {
+        let json = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) ?? [:]
+        let code = (json["error_code"] as? String) ?? (json["code"] as? String) ?? (json["error"] as? String)
+        let message = (json["msg"] as? String) ?? (json["message"] as? String)
+            ?? (json["error_description"] as? String) ?? ""
+        return .server(status: status, code: code, message: message)
+    }
+}
+
+/// JSON conventions shared with PostgREST: snake_case keys and ISO-8601 timestamps.
+enum SupabaseJSON {
+    private static func formatter(fractional: Bool) -> ISO8601DateFormatter {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = fractional ? [.withInternetDateTime, .withFractionalSeconds] : [.withInternetDateTime]
+        return f
+    }
+    static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.keyEncodingStrategy = .convertToSnakeCase
+        e.dateEncodingStrategy = .custom { date, encoder in
+            var c = encoder.singleValueContainer()
+            try c.encode(formatter(fractional: true).string(from: date))
+        }
+        return e
+    }()
+    static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        d.dateDecodingStrategy = .custom { decoder in
+            let text = try decoder.singleValueContainer().decode(String.self)
+            if let date = formatter(fractional: true).date(from: text) ?? formatter(fractional: false).date(from: text) {
+                return date
+            }
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Unrecognized date \(text)"))
+        }
+        return d
+    }()
+}
+
+/// Talks to Supabase Auth (/auth/v1) and the Data API (/rest/v1) with plain HTTP.
+final class SupabaseClient {
+    let config: SupabaseConfig
+    private let transport: HTTPTransport
+
+    init(config: SupabaseConfig, transport: HTTPTransport = URLSessionTransport()) {
+        self.config = config
+        self.transport = transport
+    }
+
+    // MARK: Auth
+
+    /// Returns the new session when the project signs users in immediately; throws `.confirmationRequired`
+    /// when Supabase requires email confirmation first.
+    func signUp(email: String, password: String, username: String, displayName: String) async throws -> AuthSession {
+        let body: [String: Any] = ["email": email, "password": password,
+                                   "data": ["username": username, "display_name": displayName]]
+        let data = try await send("auth/v1/signup", method: "POST", json: body)
+        if let session = try? Self.decodeSession(data) { return session }
+        throw BackendError.confirmationRequired
+    }
+
+    func signIn(email: String, password: String) async throws -> AuthSession {
+        let data = try await send("auth/v1/token", method: "POST", query: [URLQueryItem(name: "grant_type", value: "password")],
+                                  json: ["email": email, "password": password])
+        return try Self.decodeSession(data)
+    }
+
+    func refresh(_ session: AuthSession) async throws -> AuthSession {
+        let data = try await send("auth/v1/token", method: "POST",
+                                  query: [URLQueryItem(name: "grant_type", value: "refresh_token")],
+                                  json: ["refresh_token": session.refreshToken])
+        return try Self.decodeSession(data)
+    }
+
+    func signOut(_ session: AuthSession) async {
+        _ = try? await send("auth/v1/logout", method: "POST", token: session.accessToken)
+    }
+
+    private struct TokenResponse: Decodable {
+        struct User: Decodable { let id: UUID; let email: String? }
+        let accessToken: String
+        let refreshToken: String
+        let expiresIn: Double?
+        let expiresAt: Double?
+        let user: User
+    }
+
+    static func decodeSession(_ data: Data, now: Date = Date()) throws -> AuthSession {
+        let r = try SupabaseJSON.decoder.decode(TokenResponse.self, from: data)
+        let expiry = r.expiresAt.map { Date(timeIntervalSince1970: $0) } ?? now.addingTimeInterval(r.expiresIn ?? 3600)
+        return AuthSession(accessToken: r.accessToken, refreshToken: r.refreshToken, expiresAt: expiry,
+                           userID: r.user.id, email: r.user.email ?? "")
+    }
+
+    // MARK: Reads
+
+    func fetchProfile(userID: UUID, token: String) async throws -> ProfileRow? {
+        let data = try await send("rest/v1/profiles", query: [eq("id", userID.uuidString), select("id,name,username")], token: token)
+        return try SupabaseJSON.decoder.decode([ProfileRow].self, from: data).first
+    }
+
+    func fetchPreferences(userID: UUID, token: String) async throws -> PreferencesRow? {
+        let data = try await send("rest/v1/user_preferences", query: [eq("user_id", userID.uuidString),
+            select("experience,difficulty,max_distance_m,area,dog_friendly,accessible,motivations,top_priorities,completed")],
+            token: token)
+        return try SupabaseJSON.decoder.decode([PreferencesRow].self, from: data).first
+    }
+
+    func fetchTrails(token: String) async throws -> [Trail] {
+        let data = try await send("rest/v1/trails", query: [
+            select("id,name,city,difficulty,distance_m,ascent_m,dogs_allowed,accessible,rating,average_rating," +
+                   "latitude,longitude,summary,parking,tags,park:parks(name)"),
+            eq("published", "true"), URLQueryItem(name: "order", value: "name")], token: token)
+        return try SupabaseJSON.decoder.decode([TrailRecord].self, from: data).map { $0.trail() }
+    }
+
+    func fetchInterested(token: String) async throws -> [InterestedRow] {
+        let data = try await send("rest/v1/interested_trails", query: [select("trail_id,added_at")], token: token)
+        return try SupabaseJSON.decoder.decode([InterestedRow].self, from: data)
+    }
+
+    func fetchPlans(token: String) async throws -> [PlannedHike] {
+        let data = try await send("rest/v1/planned_hikes", query: [select("trail_id,scheduled_at,position,preparation"),
+                                                                   URLQueryItem(name: "order", value: "position")], token: token)
+        return try SupabaseJSON.decoder.decode([PlanRow].self, from: data).map(\.plannedHike)
+    }
+
+    // MARK: Writes (the sync queue)
+
+    func apply(_ operation: SyncOperation, token: String) async throws {
+        switch operation {
+        case .savePreferences(let userID, let preferences):
+            _ = try await send("rest/v1/user_preferences", method: "PATCH", query: [eq("user_id", userID.uuidString)],
+                               body: try SupabaseJSON.encoder.encode(PreferencesRow(preferences)), token: token)
+        case .addInterested(let userID, let trailID, let addedAt):
+            _ = try await send("rest/v1/interested_trails", method: "POST",
+                               body: try SupabaseJSON.encoder.encode([InterestedInsert(userId: userID, trailId: trailID, addedAt: addedAt)]),
+                               token: token, prefer: "resolution=ignore-duplicates,return=minimal")
+        case .removeInterested(let userID, let trailID):
+            _ = try await send("rest/v1/interested_trails", method: "DELETE",
+                               query: [eq("user_id", userID.uuidString), eq("trail_id", trailID)], token: token)
+        case .replacePlans(let userID, let plans):
+            // Delete then insert keeps column grants simple; a failed insert stays queued and is retried.
+            _ = try await send("rest/v1/planned_hikes", method: "DELETE", query: [eq("user_id", userID.uuidString)], token: token)
+            if !plans.isEmpty {
+                let rows = plans.enumerated().map { PlanInsert(userId: userID, trailId: $1.trailID, scheduledAt: $1.scheduledAt,
+                                                               position: $0, preparation: $1.preparation) }
+                _ = try await send("rest/v1/planned_hikes", method: "POST", body: try SupabaseJSON.encoder.encode(rows),
+                                   token: token, prefer: "return=minimal")
+            }
+        case .swipe(let userID, let trailID, let like):
+            let row = SwipeInsert(userId: userID, trailId: trailID, direction: like ? "like" : "dismiss")
+            _ = try await send("rest/v1/trail_swipes", method: "POST", body: try SupabaseJSON.encoder.encode([row]),
+                               token: token, prefer: "resolution=ignore-duplicates,return=minimal")
+            if like {  // A like replaces an earlier dismissal of the same trail.
+                _ = try await send("rest/v1/trail_swipes", method: "PATCH",
+                                   query: [eq("user_id", userID.uuidString), eq("trail_id", trailID)],
+                                   json: ["direction": "like"], token: token)
+            }
+        case .interaction(let id, let userID, let trailID, let postID, let action, let fraction, let occurredAt):
+            let row = InteractionInsert(id: id, userId: userID, trailId: trailID, postId: postID, action: action,
+                                        playbackFraction: fraction, occurredAt: occurredAt)
+            _ = try await send("rest/v1/user_interactions", method: "POST", body: try SupabaseJSON.encoder.encode([row]),
+                               token: token, prefer: "resolution=ignore-duplicates,return=minimal")
+        }
+    }
+
+    // MARK: HTTP
+
+    private func eq(_ column: String, _ value: String) -> URLQueryItem { URLQueryItem(name: column, value: "eq.\(value)") }
+    private func select(_ columns: String) -> URLQueryItem { URLQueryItem(name: "select", value: columns) }
+
+    func makeRequest(_ path: String, method: String = "GET", query: [URLQueryItem] = [], body: Data? = nil,
+                     token: String? = nil, prefer: String? = nil) -> URLRequest {
+        var components = URLComponents(url: config.url.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        if !query.isEmpty { components.queryItems = query }
+        var request = URLRequest(url: components.url!)
+        request.httpMethod = method
+        request.timeoutInterval = 15
+        request.setValue(config.publishableKey, forHTTPHeaderField: "apikey")
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let body {
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        if let prefer { request.setValue(prefer, forHTTPHeaderField: "Prefer") }
+        return request
+    }
+
+    @discardableResult
+    private func send(_ path: String, method: String = "GET", query: [URLQueryItem] = [], json: [String: Any]? = nil,
+                      body: Data? = nil, token: String? = nil, prefer: String? = nil) async throws -> Data {
+        let payload = try body ?? json.map { try JSONSerialization.data(withJSONObject: $0) }
+        let request = makeRequest(path, method: method, query: query, body: payload, token: token, prefer: prefer)
+        let data: Data, response: HTTPURLResponse
+        do { (data, response) = try await transport.send(request) } catch { throw BackendError.offline }
+        guard (200..<300).contains(response.statusCode) else {
+            throw BackendError.parse(status: response.statusCode, data: data)
+        }
+        return data
+    }
+}
