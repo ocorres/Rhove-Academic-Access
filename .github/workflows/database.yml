@@ -1,0 +1,27 @@
+name: Database checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  migrations-and-rls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL, PostGIS and pgTAP
+        run: |
+          sudo apt-get update -qq
+          version="$(ls /usr/lib/postgresql 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$version" ]; then sudo apt-get install -y -qq postgresql; version="$(ls /usr/lib/postgresql | sort -V | tail -1)"; fi
+          sudo apt-get install -y -qq "postgresql-$version-postgis-3" "postgresql-$version-pgtap"
+          sudo systemctl start postgresql
+          sudo -u postgres psql -X -Atc 'select version()'
+      - name: Apply migrations and run pgTAP tests (twice, from clean)
+        run: |
+          scripts/db/test_database.sh
+          scripts/db/test_database.sh

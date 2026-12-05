@@ -1,0 +1,52 @@
+name: iOS demo checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core behavior tests
+        run: swift test
+      - name: Build iPhone simulator app
+        run: xcodebuild -project Rhove.xcodeproj -scheme Rhove -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO build
+      - name: Check bundled photos
+        run: |
+          for photo in DerivedData/Build/Products/Debug-iphonesimulator/Rhove.app/*.jpg; do
+            test -s "$photo"
+            sips -g pixelWidth -g pixelHeight "$photo"
+          done
+      - name: Choose available iPhone simulator
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, os
+          devices = json.loads(subprocess.check_output(['xcrun','simctl','list','devices','available','-j']))['devices']
+          phones = [d for runtime, entries in devices.items() if 'iOS' in runtime for d in entries if d['name'].startswith('iPhone')]
+          assert phones, 'No available iPhone simulator'
+          with open(os.environ['GITHUB_ENV'], 'a') as f:
+              f.write('SIMULATOR_ID=' + phones[0]['udid'] + '\n')
+          PY
+      - name: Registration and planning UI smoke test
+        run: xcodebuild -project Rhove.xcodeproj -scheme Rhove -configuration Debug -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath DerivedData -resultBundlePath DemoTests.xcresult CODE_SIGNING_ALLOWED=NO test
+      - name: Export UI screenshots
+        if: always()
+        run: |
+          if [ -d DemoTests.xcresult ]; then
+            xcrun xcresulttool export attachments --path DemoTests.xcresult --output-path DemoScreenshots
+          fi
+      - name: Preserve UI test results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rhove-Demo-Test-Results
+          path: |
+            DemoTests.xcresult
+            DemoScreenshots
+          if-no-files-found: ignore
