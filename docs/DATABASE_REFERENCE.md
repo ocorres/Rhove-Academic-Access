@@ -51,13 +51,13 @@ Database tests live in `supabase/tests/database/`. "App" means the behavior is i
 | TC-F2-01..09 | `004_catalog_search_feed_test.sql` | F2-04 traffic to arrival comes from maps in the app. F2-06 empty search: app shows the prompt. |
 | TC-F3-01..08 | `004_catalog_search_feed_test.sql` | F3-06 offline message and F3-08 snap-back are app; replays are idempotent. |
 | TC-F4-01..08 | `005_reviews_test.sql` | F4-07 render as plain text in the app. |
-| TC-F5-01..07 | `001`, `002`, `session_point_window.sql`, Swift `HikeSessionTests` | Location permission, background tracking and restart recovery are app work. |
+| TC-F5-01..07 | `001`, `002`, `session_point_window.sql`, Swift `HikeSessionTests` | Location permission, background tracking and restart recovery are in the app's `HikeRecorder`. |
 | TC-F6-01..06 | `006_buddies_messaging_test.sql` | |
 | TC-F7-01..07 | `006_buddies_messaging_test.sql` | F7-02 notification and F7-06 "Not sent, tap to retry" are app. |
 | TC-F8-01..07 | `007_events_test.sql` | |
 | TC-F9-01..05 | `008_submissions_reports_moderation_test.sql` | F9-05 offline error is app. |
 | TC-F10-01..06 | `008_submissions_reports_moderation_test.sql` | F10-05: the app hides "Report User" on your own profile; the database also refuses it. |
-| TC-F11-01..08 | `008_submissions_reports_moderation_test.sql` | The admin dashboard UI is not built yet. |
+| TC-F11-01..08 | `008_submissions_reports_moderation_test.sql` | Admin Dashboard: Profile → Settings in the app. |
 | TC-F12-01..07 | `003`, `009_security_test.sql`, e2e check | F12-02 idle timeout, F12-05 server down and F12-06 slow network are app. F12-04: queries are parameterized by the Supabase client. |
 
 ## Errors the app should translate

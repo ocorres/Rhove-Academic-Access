@@ -21,6 +21,7 @@ struct SearchView: View {
     @EnvironmentObject var store: AppStore
     @State private var filter = TrailFilter()
     @State private var filtersOpen = false
+    @State private var blankSearch = false
     // Published trails from Supabase (bundled fixtures offline or in the local demo).
     private var results: [Trail] { store.trails.filter { filter.matches($0) } }
     var body: some View {
@@ -30,6 +31,11 @@ struct SearchView: View {
                     Text("\(results.count) trails").font(.headline)
                     Spacer()
                     Button { filtersOpen = true } label: { Label("Filters", systemImage: "slider.horizontal.3") }
+                }
+                if blankSearch { Text("Enter a trail name or city.").foregroundStyle(.red) }
+                if store.isSyncing && store.catalogFailed { ProgressView() }
+                else if store.catalogFailed && store.isCloud {
+                    Button("Couldn't update trails. Try again") { Task { await store.refreshFromServer() } }
                 }
                 if results.isEmpty {
                     ContentUnavailableView("No trails found.", systemImage: "magnifyingglass", description: Text("Try a different search."))
@@ -41,6 +47,12 @@ struct SearchView: View {
             }
             Section { Text(DemoData.fixtureNotice).font(.caption).foregroundStyle(.secondary) }
         }.searchable(text: $filter.query, prompt: "Enter a trail name or city.")
+            .onSubmit(of: .search) { blankSearch = TrailFilter.normalized(filter.query).isEmpty }
+            .onChange(of: filter.query) { _, text in
+                blankSearch = false
+                // Trailing spaces are kept so people can type more than one word.
+                if text.count > 100 { filter.query = String(text.prefix(100)) }
+            }
             .navigationTitle("Find your next trail")
             .scrollContentBackground(.hidden).background(RhoveTheme.cream)
             .sheet(isPresented: $filtersOpen) {
@@ -65,7 +77,7 @@ struct SearchView: View {
                             let query = filter.query; filter = TrailFilter(); filter.query = query
                         }
                     }.navigationTitle("Trail filters").navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { filtersOpen = false } } }
+                        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Apply") { filtersOpen = false } } }
                 }.presentationDetents([.large])
             }
     }
@@ -77,6 +89,10 @@ struct TrailDetailView: View {
     let trail: Trail
     @State private var planning = false
     @State private var startNotice = false
+    @State private var traffic: String?
+    @State private var checkingTraffic = false
+    @State private var reporting: ReportTarget?
+    private var trailNow: Trail { store.trail(trail.id) ?? trail }
     var coordinate: CLLocationCoordinate2D { .init(latitude: trail.latitude, longitude: trail.longitude) }
     var body: some View {
         ScrollView {
@@ -91,9 +107,9 @@ struct TrailDetailView: View {
                 }
                 Text(trail.summary)
                 HStack {
-                    Label(trail.dogsAllowed ? "Dogs allowed (demo)" : "No dogs (demo)", systemImage: "pawprint")
+                    Label(trail.petRules ?? (trail.dogsAllowed ? "Pets allowed" : "No pets"), systemImage: "pawprint")
                     Spacer()
-                    Label("\(trail.rating.formatted())", systemImage: "star.fill")
+                    Label(trailNow.rating.formatted() + (trailNow.reviewCount.map { " (\($0))" } ?? ""), systemImage: "star.fill")
                 }.font(.subheadline).foregroundStyle(RhoveTheme.forest)
                 Text(trail.accessible ? "Accessibility: sample accessible option" : "Accessibility: sample uneven terrain")
                     .font(.subheadline).foregroundStyle(.secondary)
@@ -101,10 +117,10 @@ struct TrailDetailView: View {
                     if store.isInterested(trail.id) { store.removeInterested(trail.id) }
                     else { store.addInterested(trail.id) }
                 } label: {
-                    Label(store.isInterested(trail.id) ? "In Interested · tap to remove" : "Add to Interested",
+                    Label(store.isInterested(trail.id) ? "Saved" : "Save",
                           systemImage: store.isInterested(trail.id) ? "bookmark.fill" : "bookmark")
                         .frame(maxWidth: .infinity).padding().background(.white, in: RoundedRectangle(cornerRadius: 16))
-                }
+                }.accessibilityIdentifier("trail.save")
                 PrimaryButton(title: store.isPlanned(trail.id) ? "Edit Hike Plan" : "Plan Hike", symbol: "calendar.badge.plus") { planning = true }
                 section("Before you go", symbol: "exclamationmark.bubble") {
                     Text(HikeSafety.noNightHikes).fontWeight(.semibold)
@@ -119,6 +135,8 @@ struct TrailDetailView: View {
                         Marker(trail.park, coordinate: coordinate)
                     }.frame(height: 190).clipShape(RoundedRectangle(cornerRadius: 16))
                     Text("Approximate park location, not a verified trailhead or route.").font(.caption).foregroundStyle(.secondary)
+                    Button(checkingTraffic ? "Checking traffic…" : "Check traffic to arrival") { checkTraffic() }.disabled(checkingTraffic)
+                    if let traffic { Text(traffic) }
                     Button("Open park in Apple Maps") {
                         let item = MKMapItem(placemark: MKPlacemark(coordinate: coordinate))
                         item.name = trail.park
@@ -126,22 +144,65 @@ struct TrailDetailView: View {
                     }
                 }
                 section("Timing & crowds", symbol: "clock") {
+                    LabeledContent("Congestion", value: trail.congestion?.capitalizedFirst ?? "Not available")
+                    LabeledContent("Best time to visit", value: trail.bestTime ?? "Not available")
                     Text("Choose a start time in Plan Hike to review estimated daylight and closing-time margins.")
-                    Text("Crowd estimates and verified park hours aren't available. Weather must be checked separately.").font(.caption).foregroundStyle(.secondary)
+                    Text("Congestion and best times are sample values. Check park hours and weather separately.").font(.caption).foregroundStyle(.secondary)
                 }
-                Button("Start Hike · preview safety notice") { startNotice = true }.frame(maxWidth: .infinity)
+                PrimaryButton(title: "Start Hike", symbol: "figure.hiking") { startNotice = true }
+                if store.isCloud {
+                    section("Events", symbol: "calendar") { TrailEventsView(trailID: trail.id) }
+                    section("Reviews", symbol: "star") { TrailReviewsView(trail: trail) }
+                    Button("Report Trail", systemImage: "flag") { reporting = ReportTarget(kind: .trail, targetID: trail.id) }.font(.caption)
+                }
                 Text(DemoData.fixtureNotice).font(.caption).foregroundStyle(.secondary)
             }.padding(20)
         }.background(RhoveTheme.cream).navigationTitle("Explore hike").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
             .sheet(isPresented: $planning) { PlanHikeView(trail: trail) }
             .sheet(isPresented: $startNotice) { StartHikeSafetyView(trail: trail) }
+            .sheet(item: $reporting) { ReportView(target: $0) }
+    }
+    private func checkTraffic() {
+        checkingTraffic = true
+        Task {
+            defer { checkingTraffic = false }
+            guard await ApproximateLocation.current() != nil else {
+                traffic = "Allow location access in Settings to check traffic."
+                return
+            }
+            let request = MKDirections.Request()
+            request.source = .forCurrentLocation()
+            request.destination = MKMapItem(placemark: MKPlacemark(coordinate: coordinate))
+            request.transportType = .automobile
+            if let eta = try? await MKDirections(request: request).calculateETA() {
+                traffic = "About \(Int((eta.expectedTravelTime / 60).rounded(.up))) minutes by car with current traffic"
+            } else { traffic = "Traffic isn't available right now." }
+        }
     }
     private func section<Content: View>(_ title: String, symbol: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(title, systemImage: symbol).font(.headline).foregroundStyle(RhoveTheme.forest)
             content()
         }.frame(maxWidth: .infinity, alignment: .leading).padding(18).background(.white, in: RoundedRectangle(cornerRadius: 20))
+    }
+}
+
+private struct TrailEventsView: View {
+    @EnvironmentObject var store: AppStore
+    let trailID: String
+    @State private var events: [HikingEvent]?
+    @State private var problem: String?
+    var body: some View {
+        Group {
+            if let events {
+                if events.isEmpty { Text("No upcoming events here.").foregroundStyle(.secondary) }
+                ForEach(events) { event in NavigationLink { EventDetailView(id: event.id) } label: { EventRow(event: event) } }
+            } else if let problem { Text(problem).foregroundStyle(.red) } else { ProgressView() }
+        }.task {
+            do { events = try await store.call { client, _, token in try await client.upcomingEvents(trailID: trailID, token: token) } }
+            catch { problem = store.message(for: error) }
+        }
     }
 }
 

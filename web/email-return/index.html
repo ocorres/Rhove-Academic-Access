@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Return to Rhove</title>
+<script>
+(() => {
+  const parts = [new URLSearchParams(location.search), new URLSearchParams(location.hash.slice(1))]
+  const emailChange = parts[0].get("flow") === "email-change"
+  const oneOfTwo = parts.some(p => p.has("message"))
+  history.replaceState(null, "", location.pathname)
+  const failed = parts.some(p => ["error","error_code","error_description"].some(k => p.has(k)))
+  const recovery = parts.some(p => p.get("type") === "recovery")
+  if (emailChange && !failed && !recovery) document.addEventListener("DOMContentLoaded", () => {
+    document.querySelector("h1").textContent = oneOfTwo ? "One more link" : "Email updated"
+    document.querySelector("p").textContent = oneOfTwo
+      ? "That address is confirmed. Now open the link we sent to your other email address."
+      : "Your Rhove email address was changed. Next time you log in, use your new email."
+    document.querySelector("details").hidden = true
+  })
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  const types = parts.flatMap(p => p.getAll("type"))
+  // Email changes keep their own message and never send people to Log In.
+  if (ios && !failed && !emailChange && !oneOfTwo && types.every(t => ["signup", "email"].includes(t))) {
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("open").hidden = false
+      if (parts.some(p => p.get("access_token") || p.get("code"))) {
+        location.assign("rhove://login")
+      }
+    })
+  }
+  if (failed || recovery) document.addEventListener("DOMContentLoaded", () => {
+    document.querySelector("h1").textContent = failed ? "Check your email link" : "Password reset unavailable"
+    document.querySelector("p").textContent = failed
+      ? "This link may have expired or already been used. Try logging in to Rhove. If your email still needs confirmation, ask the Rhove team for a fresh link."
+      : "This page can’t reset your password. Contact the Rhove team for help."
+    document.querySelector("details").hidden = true
+  })
+})()
+</script>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:1.25rem;min-height:100vh;min-height:100svh;display:grid;place-items:center;background:#ebeee6;color:#142a23;font:1.1rem/1.55 system-ui,sans-serif}
+main{width:min(100%,29rem);min-width:0;background:#fffaf1;border-radius:1.6rem;overflow:hidden;box-shadow:0 18px 58px #142a2318}
+header{position:relative;background:#f6e9d6}
+header b{position:absolute;left:8%;top:10%;font-size:1.55rem;letter-spacing:-.05em}
+svg{display:block;width:100%}
+section{padding:8%}
+small{color:#80502a;font-weight:700;letter-spacing:.13em;font-size:.72rem}
+h1{font:normal clamp(2rem,7vw,2.75rem)/1.1 Georgia,serif;letter-spacing:-.04em;margin:.45rem 0 1rem}
+p{margin:0}details{border-top:1px solid #d4d8ca;margin-top:1.6rem;font-size:1rem}
+summary{cursor:pointer;padding:1rem 0 .4rem;font-weight:650;color:#1c4032}
+</style>
+<main>
+<header><b>Rhove</b>
+<svg viewBox="0 0 460 168" aria-hidden="true">
+<circle cx="326" cy="60" r="27" fill="#cd8844"/>
+<path fill="#a5b697" d="M0 120L114 82 169 98 270 41 341 91 404 55 460 76V168H0Z"/>
+<path fill="#527761" d="M0 87Q75 77 187 113T460 66V168H0Z"/>
+<path fill="#1c4032" d="M0 108Q138 153 278 110T460 111V168H0Z"/>
+<path fill="#efd1a0" d="M197 168Q174 152 253 140T290 121Q342 132 262 146T234 168Z"/>
+</svg></header>
+<section><small>RHOVE ACCOUNT</small>
+<h1>Return to Rhove</h1>
+<p>Open the Rhove app on your iPhone and tap <strong>Log In</strong>. Use the email and password you signed up with.</p>
+<div id="open" hidden style="margin-top:1rem"><a style="display:inline-block;background:#1c4032;color:white;padding:.75rem 1rem;border-radius:.7rem" href="rhove://login">Log In in Rhove</a></div>
+<details><summary>Still asked to confirm your email?</summary>Open the newest verification email from Rhove. If the link has expired, ask the Rhove team for a new one.</details>
+</section>
+</main>
+</html>

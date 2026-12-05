@@ -22,6 +22,10 @@ struct Trail: Identifiable, Codable, Hashable {
     var summary: String
     var parking: String
     var tags: [String]
+    var petRules: String? = nil
+    var bestTime: String? = nil
+    var congestion: String? = nil
+    var reviewCount: Int? = nil
 }
 
 struct TrailPost: Identifiable, Hashable {
@@ -60,6 +64,14 @@ struct HikingPreferences: Codable, Equatable {
     var motivations: [String] = []
     var topPriorities: [String] = []
     var completed = false
+    // Optional so saved profiles from before this field still open.
+    var minMiles: Double? = nil
+
+    /// A finished interview stays finished: an old or unsaved server copy never replaces it.
+    func merging(server: HikingPreferences?) -> HikingPreferences {
+        guard let server, server.completed || !completed else { return self }
+        return server
+    }
 }
 
 struct PlannedHike: Codable, Identifiable, Equatable {
@@ -95,6 +107,7 @@ struct AppSnapshot: Codable, Equatable {
     var activeProfileID: UUID? = nil
     // Optional so snapshots saved before cloud sync existed still decode unchanged.
     var pendingSync: [SyncOperation]? = nil
+    var hikes: [HikeSession]? = nil
 }
 
 struct TrailFilter {
@@ -108,7 +121,7 @@ struct TrailFilter {
 
     /// Trims the query and collapses repeated interior whitespace so "  mission   peak " still matches.
     static func normalized(_ query: String) -> String {
-        query.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        String(query.prefix(1000).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").prefix(100))
     }
 
     func matches(_ trail: Trail) -> Bool {
@@ -217,6 +230,24 @@ enum FeedRules {
         if let until = signal.pauseUntil, until > now { return 0 }
         if let date = profile.interested[trailID], now.timeIntervalSince(date) < 7 * 86400 { return 12 }
         return signal.likedPostIDs.isEmpty ? 0 : 5
+    }
+
+    /// Learns from swipes: trails as hard as ones you liked rise, and ones you skipped sink (TC-F3-03).
+    static func historyScore(_ trail: Trail, signals: [String: TrailSignals], difficulties: [String: Difficulty]) -> Int {
+        var score = 0
+        for (id, signal) in signals where difficulties[id] == trail.difficulty {
+            score += 3 * signal.likedPostIDs.count - 3 * signal.passedPostIDs.count
+        }
+        return max(-20, min(20, score))
+    }
+
+    /// Posts for catalog trails the app has no bundled post for.
+    static func posts(for trails: [Trail]) -> [TrailPost] {
+        let bundled = Set(DemoData.posts.map(\.trailID))
+        let known = Set(trails.map(\.id))
+        return DemoData.posts.filter { known.contains($0.trailID) } + trails.filter { !bundled.contains($0.id) }.map {
+            TrailPost(id: "trail-" + $0.id, trailID: $0.id, title: $0.name, caption: $0.summary, image: $0.image)
+        }
     }
 
     static func preferenceScore(_ trail: Trail, preferences: HikingPreferences) -> Int {

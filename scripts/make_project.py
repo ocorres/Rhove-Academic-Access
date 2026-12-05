@@ -51,7 +51,7 @@ project_configs = configurations('project', dict(
     DEBUG_INFORMATION_FORMAT='dwarf', GCC_C_LANGUAGE_STANDARD='gnu17'))
 app_configs = configurations('app', dict(
     PRODUCT_NAME='$(TARGET_NAME)', PRODUCT_BUNDLE_IDENTIFIER='works.corres.rhove.demo',
-    CODE_SIGN_STYLE='Automatic', GENERATE_INFOPLIST_FILE='YES',
+    CODE_SIGN_STYLE='Automatic', GENERATE_INFOPLIST_FILE='YES', INFOPLIST_FILE='Rhove/Info.plist',
     ASSETCATALOG_COMPILER_APPICON_NAME='AppIcon', INFOPLIST_KEY_CFBundleDisplayName='Rhove', INFOPLIST_KEY_UILaunchScreen_Generation='YES',
     INFOPLIST_KEY_UIApplicationSceneManifest_Generation='YES',
     INFOPLIST_KEY_UISupportedInterfaceOrientations='UIInterfaceOrientationPortrait',

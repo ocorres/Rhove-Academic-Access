@@ -70,7 +70,7 @@ struct DiscoveryView: View {
     @State private var suggested: Trail?
     @State private var showSuggestion = false
     @State private var feedback = ""
-    private var post: TrailPost? { DemoData.posts.first { $0.id == postID } }
+    private var post: TrailPost? { store.posts.first { $0.id == postID } }
 
     var body: some View {
         GeometryReader { geometry in
@@ -110,11 +110,13 @@ struct DiscoveryView: View {
                     HStack {
                         Text(feedback.isEmpty ? "Swipe left to pass · right to like" : feedback).font(.caption).foregroundStyle(.secondary)
                         Spacer()
+                        undoButton
                         Button("Next") { advance() }.font(.caption.bold()).accessibilityLabel("Next post without reacting")
                     }
                 } else {
                     Spacer()
                     ContentUnavailableView("You have seen all trails for now.", systemImage: "leaf", description: Text("Check back later."))
+                    undoButton
                     PrimaryButton(title: "Browse Again") { visited = []; advance() }
                     Spacer()
                 }
@@ -180,6 +182,17 @@ struct DiscoveryView: View {
             Image(systemName: symbol).font(.title2.bold()).foregroundStyle(color)
                 .frame(width: 56, height: 56).background(.white, in: Circle())
         }.accessibilityLabel(title)
+    }
+    @ViewBuilder private var undoButton: some View {
+        if store.lastSwipe != nil {
+            Button("Undo") {
+                guard let id = store.undoSwipe() else { return }
+                visited.remove(id)
+                postID = id
+                feedback = ""
+                clip.configure(post?.video)
+            }.font(.caption.bold()).accessibilityIdentifier("feed.undo")
+        }
     }
     private func react(like: Bool) {
         guard let post else { return }

@@ -27,8 +27,8 @@ final class RhoveUITests: XCTestCase {
         app.textFields["registration.email"].tap(); app.textFields["registration.email"].typeText(unique + "@example.com")
         app.secureTextFields["registration.password"].tap()
         // Next focuses and reveals confirmation even when it is beneath the keyboard.
-        app.secureTextFields["registration.password"].typeText("LocalOnlyTrail#9\n")
-        app.secureTextFields["registration.confirmation"].typeText("LocalOnlyTrail#9")
+        app.secureTextFields["registration.password"].typeText("TrailTest#1\n")
+        app.secureTextFields["registration.confirmation"].typeText("TrailTest#1")
         app.buttons["registration.dismissKeyboard"].tap()
         let submit = app.buttons["registration.create"]
         for _ in 0..<3 where !submit.isHittable { app.swipeUp() }
@@ -67,7 +67,7 @@ final class RhoveUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Alum Rock Loop"].exists, "Plans should survive app restart")
 
         app.staticTexts["Alum Rock Loop"].firstMatch.tap()
-        let start = app.buttons["Start Hike · preview safety notice"]
+        let start = app.buttons["Start Hike"]
         reveal(start, in: app); start.tap()
         XCTAssertTrue(app.navigationBars["Before you start"].waitForExistence(timeout: 5))
         capture("Start Hike Timing", in: app)
@@ -92,6 +92,94 @@ final class RhoveUITests: XCTestCase {
         reveal(coastal, in: app)
         capture("Illustrative Coastal Warning", in: app)
     }
+
+    /// Opens the signed-in screens against a pretend server, so the hosted project is never touched.
+    func testCommunityReviewsAndAdminScreens() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-RhoveStubBackend"]
+        addUIInterruptionMonitor(withDescription: "Permissions") { alert in
+            for label in ["Don’t Allow", "Don't Allow"] where alert.buttons[label].exists { alert.buttons[label].tap(); return true }
+            return false
+        }
+        app.launch()
+        let community = app.tabBars.buttons["Community"]
+        XCTAssertTrue(community.waitForExistence(timeout: 15), app.debugDescription)
+        community.tap()
+
+        open("Buddies", in: app)
+        XCTAssertTrue(app.staticTexts["@hiker_b"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        capture("Buddies", in: app)
+        app.staticTexts["@hiker_b"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Remove Buddy"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(app.buttons["Send Request"].exists, "TC-F6-05")
+        back(app); back(app)
+
+        open("Events", in: app)
+        XCTAssertTrue(app.staticTexts["Saturday Sunrise Hike"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+        app.buttons["Create Event"].tap()
+        let save = app.buttons["event.save"]
+        reveal(save, in: app); save.tap()
+        let nameError = app.staticTexts["Event name is required."]
+        for _ in 0..<4 where !nameError.exists { app.swipeDown() }
+        XCTAssertTrue(nameError.waitForExistence(timeout: 5), "TC-F8-05 " + app.debugDescription)
+        capture("Create Event", in: app)
+        app.buttons["Cancel"].firstMatch.tap()
+        back(app)
+
+        open("Submit Trail", in: app)
+        let submit = app.buttons["submission.submit"]
+        reveal(submit, in: app); submit.tap()
+        XCTAssertTrue(app.staticTexts["Trail name is required."].waitForExistence(timeout: 5), "TC-F9-02")
+        XCTAssertTrue(app.staticTexts["Distance must be between 0.1 and 50 miles."].exists, "TC-F9-04")
+        back(app)
+
+        app.tabBars.buttons["Search"].tap()
+        app.staticTexts["Alum Rock Loop"].firstMatch.tap()
+        let write = app.buttons["review.write"]
+        reveal(write, in: app); write.tap()
+        let post = app.buttons["review.post"]
+        XCTAssertTrue(post.waitForExistence(timeout: 5)); post.tap()
+        XCTAssertTrue(app.staticTexts["Please select a rating."].waitForExistence(timeout: 5), "TC-F4-05")
+        app.buttons["review.star.4"].tap()
+        post.tap()
+        XCTAssertTrue(app.staticTexts["hiker_a"].waitForExistence(timeout: 10), "TC-F4-03 " + app.debugDescription)
+        capture("Review", in: app)
+
+        app.tabBars.buttons["Profile"].tap()
+        let admin = app.buttons["profile.admin"]
+        reveal(admin, in: app); admin.tap()
+        XCTAssertTrue(app.staticTexts["Harassment: user"].waitForExistence(timeout: 10), "TC-F11-01 " + app.debugDescription)
+        capture("Admin Dashboard", in: app)
+        app.buttons["Users"].tap()
+        XCTAssertTrue(app.staticTexts["hiker_b"].waitForExistence(timeout: 10))
+
+        // Last, because the first visit may ask for notification permission.
+        community.tap()
+        open("Messages", in: app)
+        app.tap()
+        let chat = app.staticTexts["hiker_b"].firstMatch
+        XCTAssertTrue(chat.waitForExistence(timeout: 10), app.debugDescription)
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Don’t Allow"]
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
+        if !app.buttons["chat.send"].exists { chat.tap() }
+        let send = app.buttons["chat.send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(send.isEnabled, "TC-F7-03")
+        app.descendants(matching: .any)["chat.text"].firstMatch.tap()
+        app.typeText("See you there!")
+        XCTAssertTrue(send.isEnabled)
+        send.tap()
+        XCTAssertTrue(app.staticTexts["See you there!"].waitForExistence(timeout: 10), "TC-F7-01")
+        capture("Chat", in: app)
+    }
+
+    private func open(_ title: String, in app: XCUIApplication) {
+        let row = app.buttons[title].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), app.debugDescription)
+        row.tap()
+    }
+
+    private func back(_ app: XCUIApplication) { app.navigationBars.buttons.element(boundBy: 0).tap() }
 
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<10 where !element.isHittable { app.swipeUp() }

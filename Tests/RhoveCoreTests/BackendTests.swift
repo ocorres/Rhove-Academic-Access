@@ -20,7 +20,7 @@ final class MockTransport: HTTPTransport {
 }
 
 final class BackendTests: XCTestCase {
-    private let config = SupabaseConfig(url: URL(string: "https://example.supabase.co")!, publishableKey: "sb_publishable_academic_fixture")
+    private let config = SupabaseConfig(url: URL(string: "https://example.supabase.co")!, publishableKey: "sb_publishable_test")
     private let user = UUID(uuidString: "00000000-0000-4000-8000-00000000000a")!
 
     private func body(_ request: URLRequest) -> Any? {
@@ -35,12 +35,12 @@ final class BackendTests: XCTestCase {
     func testSignInSendsPasswordGrantWithPublishableKeyAndDecodesSession() async throws {
         let transport = MockTransport()
         transport.responses = [(200, tokenJSON)]
-        let session = try await SupabaseClient(config: config, transport: transport).signIn(email: "hiker.a@rovetest.com", password: "LocalOnlyTrail#9")
+        let session = try await SupabaseClient(config: config, transport: transport).signIn(email: "hiker.a@rovetest.com", password: "TrailTest#1")
         let request = try XCTUnwrap(transport.requests.first)
         XCTAssertEqual(request.url?.absoluteString, "https://example.supabase.co/auth/v1/token?grant_type=password")
-        XCTAssertEqual(request.value(forHTTPHeaderField: "apikey"), "sb_publishable_academic_fixture")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "apikey"), "sb_publishable_test")
         XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"), "Signed-out calls send only the publishable key")
-        XCTAssertEqual(body(request) as? [String: String], ["email": "hiker.a@rovetest.com", "password": "LocalOnlyTrail#9"])
+        XCTAssertEqual(body(request) as? [String: String], ["email": "hiker.a@rovetest.com", "password": "TrailTest#1"])
         XCTAssertEqual(session, AuthSession(accessToken: "jwt-a", refreshToken: "r-a", expiresAt: Date(timeIntervalSince1970: 1_900_000_000),
                                             userID: user, email: "hiker.a@rovetest.com"))
     }
@@ -52,6 +52,86 @@ final class BackendTests: XCTestCase {
             .signUp(email: "new.hiker@rovetest.com", password: "NewHike#2026", username: "new_hiker", displayName: "New Hiker")
         let sent = try XCTUnwrap(body(transport.requests[0]) as? [String: Any])
         XCTAssertEqual(sent["data"] as? [String: String], ["username": "new_hiker", "display_name": "New Hiker"])
+    }
+
+    func testSignUpSendsPeopleToTheReturnPageWithoutLoginTokens() async throws {
+        let transport = MockTransport()
+        transport.responses = [(200, tokenJSON)]
+        _ = try await SupabaseClient(config: config, transport: transport)
+            .signUp(email: "a@example.com", password: "NewHike#2026", username: "a_user", displayName: "A")
+        let items = URLComponents(url: transport.requests[0].url!, resolvingAgainstBaseURL: false)?.queryItems
+        XCTAssertEqual(items?.first { $0.name == "redirect_to" }?.value, "http://127.0.0.1:8080/")
+        let sent = try XCTUnwrap(body(transport.requests[0]) as? [String: Any])
+        XCTAssertGreaterThanOrEqual((sent["code_challenge"] as? String)?.count ?? 0, 43)
+        XCTAssertNotEqual(PKCE.randomVerifier(), PKCE.randomVerifier())
+    }
+
+    func testConfirmationLinkMessages() {
+        func message(_ text: String) -> String? {
+            if case .message(let m)? = AuthLink.parse(URL(string: text)!) { return m }
+            return nil
+        }
+        XCTAssertEqual(message("rhove://auth-callback?code=abc"), "Email confirmed. You can now log in.")
+        XCTAssertEqual(message("rhove://auth-callback?error=access_denied&error_code=otp_expired#error=access_denied&error_code=otp_expired"),
+                       "This confirmation link has expired or was already used. Try logging in.")
+        XCTAssertEqual(message("rhove://auth-callback#error=server_error&error_description=x"),
+                       "We couldn't confirm your email. Please try again.")
+        XCTAssertEqual(message("rhove://auth-callback/email-change?code=abc"), "Your email address was updated.")
+        XCTAssertEqual(message("rhove://auth-callback/email-change#message=Confirmation+link+accepted"),
+                       "One address is confirmed. Now open the link we sent to your other email address.")
+        XCTAssertEqual(message("rhove://auth-callback/reset?error=access_denied&error_code=otp_expired"), AuthLink.expiredReset)
+        XCTAssertEqual(message("rhove://auth-callback/reset"), AuthLink.expiredReset)
+        XCTAssertEqual(AuthLink.parse(URL(string: "rhove://auth-callback/reset?code=abc")!), .reset(code: "abc"))
+        XCTAssertNil(message("rhove://something-else"))
+        // The login link must never be read as a confirmation, and extra data is refused.
+        XCTAssertTrue(AuthLink.isLogin(URL(string: "rhove://login")!))
+        XCTAssertTrue(AuthLink.isLogin(URL(string: "rhove://login/")!))
+        XCTAssertFalse(AuthLink.isLogin(URL(string: "rhove://login?code=abc")!))
+        XCTAssertFalse(AuthLink.isLogin(AuthLink.callback))
+        XCTAssertNil(AuthLink.parse(URL(string: "rhove://login")!))
+        XCTAssertNil(message("https://auth-callback"))
+    }
+
+    func testPasswordResetSecretStaysOnThePhoneUntilTheCodeIsRedeemed() async throws {
+        let transport = MockTransport()
+        transport.responses = [(200, "{}"), (200, tokenJSON)]
+        let client = SupabaseClient(config: config, transport: transport)
+        let reset = PendingReset()
+        try await client.requestPasswordReset(email: "a@example.com", reset: reset)
+        _ = try await client.redeemReset(code: "one-time", reset: reset)
+        let ask = URLComponents(url: transport.requests[0].url!, resolvingAgainstBaseURL: false)
+        XCTAssertEqual(ask?.queryItems?.first?.value, "rhove://auth-callback/reset")
+        XCTAssertEqual((body(transport.requests[0]) as? [String: String])?["code_challenge"], PKCE.challenge(for: reset.verifier).value)
+        XCTAssertEqual(body(transport.requests[1]) as? [String: String], ["auth_code": "one-time", "code_verifier": reset.verifier])
+        XCTAssertTrue(reset.isUsable())
+        XCTAssertFalse(reset.isUsable(now: reset.requestedAt.addingTimeInterval(3601)))
+    }
+
+    #if canImport(CryptoKit)
+    func testPKCEChallengeMatchesTheStandardExample() {  // RFC 7636, Appendix B
+        let c = PKCE.challenge(for: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+        XCTAssertEqual(c.value, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+        XCTAssertEqual(c.method, "s256")
+    }
+    #endif
+
+    func testSaveProfileCreatesAMissingProfile() async throws {
+        let transport = MockTransport()
+        transport.responses = [(200, "[]"), (201, #"[{"id":"00000000-0000-4000-8000-00000000000a","name":"Omar","username":"omar"}]"#)]
+        let row = try await SupabaseClient(config: config, transport: transport).saveProfile(userID: user, name: "Omar", username: "omar", token: "jwt")
+        XCTAssertEqual(transport.requests.map(\.httpMethod), ["PATCH", "POST"])
+        XCTAssertEqual(row.username, "omar")
+    }
+
+    func testAccountValidationReusesSignUpRules() {
+        XCTAssertNil(AccountValidation.username("hiker_a", current: "hiker_a"), "Keeping a reserved test name is allowed")
+        XCTAssertNotNil(AccountValidation.username("hiker_b", current: "hiker_a"))
+        XCTAssertNotNil(AccountValidation.username("", current: ""))
+        XCTAssertEqual(AccountValidation.username("ab", current: "hiker_a"), "Username must be 3 to 20 characters.")
+        XCTAssertEqual(AccountValidation.email("nope"), "Enter a valid email address.")
+        XCTAssertNotNil(AccountValidation.password("short"))
+        XCTAssertNil(AccountValidation.password("TrailTest#1"))
+        XCTAssertEqual(AccountValidation.confirmation("x", password: "TrailTest#1"), "Passwords do not match.")
     }
 
     func testSignUpWithoutSessionMeansEmailConfirmationIsRequired() async {
@@ -122,6 +202,33 @@ final class BackendTests: XCTestCase {
         XCTAssertNotNil(json["max_distance_m"]); XCTAssertNotNil(json["top_priorities"]); XCTAssertNotNil(json["dog_friendly"])
         XCTAssertEqual(row.preferences.maxMiles, 8)
         XCTAssertEqual(row.preferences.difficulty, .moderate)
+    }
+
+    func testFinishedInterviewIsNeverUndoneByTheServerCopy() {
+        var done = HikingPreferences(); done.completed = true; done.area = "Fremont"
+        var newer = done; newer.area = "San Jose"
+        let unfinished = HikingPreferences()
+        XCTAssertEqual(done.merging(server: unfinished), done)
+        XCTAssertEqual(done.merging(server: nil), done)
+        XCTAssertEqual(done.merging(server: newer), newer, "A finished server copy still wins, e.g. after a change on another phone")
+        XCTAssertEqual(unfinished.merging(server: done), done, "Finished on another phone")
+        XCTAssertFalse(unfinished.merging(server: unfinished).completed)
+    }
+
+    func testSavingPreferencesAddsTheRowOnlyWhenMissing() async throws {
+        var done = HikingPreferences(); done.completed = true
+        let transport = MockTransport()
+        let client = SupabaseClient(config: config, transport: transport)
+        transport.responses = [(200, "[{\"user_id\":\"\(user.uuidString)\"}]")]
+        try await client.apply(.savePreferences(userID: user, preferences: done), token: "jwt")
+        XCTAssertEqual(transport.requests.map(\.httpMethod), ["PATCH"])
+
+        transport.requests = []; transport.responses = [(200, "[]"), (201, "")]
+        try await client.apply(.savePreferences(userID: user, preferences: done), token: "jwt")
+        XCTAssertEqual(transport.requests.map(\.httpMethod), ["PATCH", "POST"])
+        let sent = try XCTUnwrap(body(transport.requests[1]) as? [String: Any])
+        XCTAssertEqual(sent["user_id"] as? String, user.uuidString)
+        XCTAssertEqual(sent["completed"] as? Bool, true)
     }
 
     func testPlansDecodeWithPreparationAndPostgresTimestamps() throws {

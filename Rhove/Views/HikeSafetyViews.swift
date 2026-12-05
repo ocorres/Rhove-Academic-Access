@@ -90,6 +90,7 @@ struct SafetyReviewSections: View {
 
 struct StartHikeSafetyView: View {
     @EnvironmentObject var store: AppStore
+    @EnvironmentObject var recorder: HikeRecorder
     @Environment(\.dismiss) var dismiss
     @Environment(\.scenePhase) var scenePhase
     let trail: Trail
@@ -99,6 +100,12 @@ struct StartHikeSafetyView: View {
     }
     var body: some View {
         NavigationStack {
+            if recorder.session != nil {
+                ActiveHikeView().toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Close") { dismiss() } } }
+            } else { safetyCheck }
+        }
+    }
+    private var safetyCheck: some View {
             List {
                 Section {
                     Text(trail.name).font(.title2.bold())
@@ -108,15 +115,17 @@ struct StartHikeSafetyView: View {
                 SafetyReviewSections(trail: trail, start: now, preparation: preparation)
                 Section("Safety first") { Text(DemoData.safetyNotice) }
                 Section {
-                    Text("GPS recording and the Watch companion are not active yet. This preview does not start a recording.")
-                    Button("Close safety preview") { dismiss() }
+                    PrimaryButton(title: "Start Recording", symbol: "record.circle") {
+                        if let owner = store.profile?.id { recorder.start(trailID: trail.id, owner: owner) }
+                    }.accessibilityIdentifier("hike.start")
+                    Text("Rhove records your route, time and distance, even when your phone is locked.").font(.caption)
                 }
             }.navigationTitle("Before you start").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
                 .onAppear { now = Date() }
                 .onChange(of: scenePhase) { _, phase in if phase == .active { now = Date() } }
                 .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { now = $0 }
-        }
+                .locationPrompt(recorder)
     }
 }
 

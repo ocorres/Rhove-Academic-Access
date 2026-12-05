@@ -3,6 +3,7 @@ import SwiftUI
 struct ProfileView: View {
     @EnvironmentObject var store: AppStore
     @State private var interview = false
+    @State private var pets: [Pet] = []
     var body: some View {
         List {
             if let profile = store.profile {
@@ -21,7 +22,8 @@ struct ProfileView: View {
                     if profile.preferences.completed {
                         LabeledContent("Experience", value: profile.preferences.experience)
                         LabeledContent("Difficulty", value: profile.preferences.difficulty.rawValue)
-                        LabeledContent("Distance", value: "Up to \(profile.preferences.maxMiles.formatted()) mi")
+                        LabeledContent("Distance", value: profile.preferences.minMiles.map { "\($0.formatted()) to \(profile.preferences.maxMiles.formatted()) mi" }
+                                       ?? "Up to \(profile.preferences.maxMiles.formatted()) mi")
                         if !profile.preferences.topPriorities.isEmpty {
                             ForEach(Array(profile.preferences.topPriorities.enumerated()), id: \.offset) { index, item in
                                 Label(item, systemImage: "\(index + 1).circle")
@@ -29,12 +31,25 @@ struct ProfileView: View {
                         }
                     } else { Text("Your interview is waiting whenever you're ready.").foregroundStyle(.secondary) }
                 }
+                Section {
+                    if !pets.isEmpty { LabeledContent("Pets", value: pets.map(\.name).joined(separator: ", ")) }
+                    NavigationLink("Edit Profile") { EditProfileView() }
+                }
+                Section("Your trails") {
+                    NavigationLink("Liked Trails") { LikedTrailsView() }
+                    NavigationLink("Saved Trails") { SavedTrailsView() }
+                    NavigationLink("My Hikes") { MyHikesView() }
+                }
                 Section("Settings") {
                     Button { interview = true } label: { Label("Hiking Preferences Interview", systemImage: "slider.horizontal.3") }
                     NavigationLink("About This Demo") { about }
                     NavigationLink("Sample Media Credits") { credits }
                     NavigationLink("Safety Preview Examples") { SafetyExamplesView() }
                     if store.isCloud {
+                        NavigationLink { AccountSettingsView() } label: {
+                            Label(profile.username.isEmpty ? "Finish Your Profile" : "Account", systemImage: "person.text.rectangle")
+                        }.accessibilityIdentifier("profile.account")
+                        NavigationLink("Admin Dashboard") { AdminDashboardView() }.accessibilityIdentifier("profile.admin")
                         Button("Log Out", role: .destructive) { store.signOut() }
                             .accessibilityIdentifier("profile.logOut")
                     } else {
@@ -53,14 +68,18 @@ struct ProfileView: View {
             }
         }.navigationTitle("Your space").scrollContentBackground(.hidden).background(RhoveTheme.cream)
             .sheet(isPresented: $interview) { InterviewView() }
+            .onAppear {
+                guard store.isCloud else { return }
+                Task { pets = (try? await store.call { client, _, token in try await client.pets(token: token) }) ?? pets }
+            }
     }
     private var about: some View {
         List {
             Section("Working in this build") {
-                Text("Local profile registration and availability checks; optional interview with top-three priorities; photo/video swipe cards; Interested suggestions; search and filters; trail details; Interested and Future Hikes; optional schedules; Edit List ordering; local persistence; approximate daylight and outing-time checks; closing-time comparisons using your entry; equipment prompts and safety examples.")
+                Text("Local profile registration and availability checks; optional interview with top-three priorities; photo/video swipe cards; Interested suggestions; search and filters; trail details; Interested and Future Hikes; optional schedules; Edit List ordering; local persistence; GPS hike recording; approximate daylight and outing-time checks; closing-time comparisons using your entry; equipment prompts and safety examples. With a Rhove account: reviews, buddies, messages, group events, trail submissions, reports and moderation.")
             }
-            Section("Coming after the discovery demo") {
-                Text("Real accounts, uploads, music, GPS hike recording, live weather and official coastal alerts, verified park/trail hours, community hazard reporting and push alerts, contribution awards/reliability, buddies, messages, group events, moderation, and Apple Watch.")
+            Section("Not in this build") {
+                Text("Photo uploads, music, live weather and official coastal alerts, verified park/trail hours, community hazard reporting, push alerts while the app is closed, contribution awards, and Apple Watch.")
             }
             Section("Sample data") { Text(DemoData.fixtureNotice) }
             Section("Safety first") { Text(DemoData.safetyNotice) }

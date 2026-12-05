@@ -12,6 +12,7 @@ struct ProfileRow: Codable, Equatable {
 struct PreferencesRow: Codable, Equatable {
     var experience: String
     var difficulty: String
+    var minDistanceM: Double? = nil
     var maxDistanceM: Double
     var area: String
     var dogFriendly: Bool
@@ -25,6 +26,8 @@ struct PreferencesRow: Codable, Equatable {
     init(_ p: HikingPreferences) {
         experience = p.experience
         difficulty = p.difficulty.rawValue.lowercased()
+        // The database requires the minimum to be positive and no more than the maximum.
+        minDistanceM = p.minMiles.flatMap { $0 > 0 ? min($0, p.maxMiles) * Self.metersPerMile : nil }
         maxDistanceM = p.maxMiles * Self.metersPerMile
         area = p.area
         dogFriendly = p.dogFriendly
@@ -35,11 +38,29 @@ struct PreferencesRow: Codable, Equatable {
         completed = p.completed
     }
 
+    private enum CodingKeys: String, CodingKey {
+        case experience, difficulty, minDistanceM, maxDistanceM, area, dogFriendly, accessible, motivations, topPriorities, completed
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(experience, forKey: .experience)
+        try c.encode(difficulty, forKey: .difficulty)
+        try c.encode(minDistanceM, forKey: .minDistanceM)  // An explicit null clears an old minimum.
+        try c.encode(maxDistanceM, forKey: .maxDistanceM)
+        try c.encode(area, forKey: .area)
+        try c.encode(dogFriendly, forKey: .dogFriendly)
+        try c.encode(accessible, forKey: .accessible)
+        try c.encode(motivations, forKey: .motivations)
+        try c.encode(topPriorities, forKey: .topPriorities)
+        try c.encode(completed, forKey: .completed)
+    }
+
     var preferences: HikingPreferences {
         var p = HikingPreferences()
         p.experience = experience
         p.difficulty = Difficulty(rawValue: difficulty.capitalized) ?? .easy
         p.maxMiles = ((maxDistanceM / Self.metersPerMile) * 2).rounded() / 2
+        p.minMiles = minDistanceM.map { (($0 / Self.metersPerMile) * 2).rounded() / 2 }
         p.area = area
         p.dogFriendly = dogFriendly
         p.accessible = accessible
@@ -63,6 +84,10 @@ struct TrailRecord: Decodable {
     var accessible: Bool?
     var rating: Double?
     var averageRating: Double?
+    var reviewCount: Int?
+    var petRules: String?
+    var bestTimeToVisit: String?
+    var congestionLevel: String?
     var latitude: Double?
     var longitude: Double?
     var summary: String
@@ -83,7 +108,8 @@ struct TrailRecord: Decodable {
                      rating: averageRating ?? rating ?? 0,
                      latitude: latitude ?? bundled?.latitude ?? 0, longitude: longitude ?? bundled?.longitude ?? 0,
                      image: bundled?.image ?? fallbackImage, summary: summary, parking: parking ?? "Parking details unavailable",
-                     tags: tags)
+                     tags: tags, petRules: petRules, bestTime: bestTimeToVisit, congestion: congestionLevel,
+                     reviewCount: reviewCount)
     }
 }
 
@@ -140,14 +166,18 @@ enum SyncOperation: Codable, Equatable {
     case removeInterested(userID: UUID, trailID: String)
     case replacePlans(userID: UUID, plans: [PlannedHike])
     case swipe(userID: UUID, trailID: String, like: Bool)
+    case undoSwipe(userID: UUID, trailID: String)
+    case saveHike(HikeSession)
     case interaction(id: UUID, userID: UUID, trailID: String, postID: String?, action: String,
                      playbackFraction: Double?, occurredAt: Date)
 
     var userID: UUID {
         switch self {
         case .savePreferences(let id, _), .addInterested(let id, _, _), .removeInterested(let id, _),
-             .replacePlans(let id, _), .swipe(let id, _, _):
+             .replacePlans(let id, _), .swipe(let id, _, _), .undoSwipe(let id, _):
             return id
+        case .saveHike(let hike):
+            return hike.ownerID
         case .interaction(_, let id, _, _, _, _, _):
             return id
         }

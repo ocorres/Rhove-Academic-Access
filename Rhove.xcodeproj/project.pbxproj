@@ -28,6 +28,24 @@
 			<key>fileRef</key>
 			<string>65C610E6AFA7DDFD788272EB</string>
 		</dict>
+		<key>0C8ACFB9D7925B516E0C3EDD</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>Rhove/Core/Backend/AuthLink.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>2B2303301588E2E9A989A635</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>0C8ACFB9D7925B516E0C3EDD</string>
+		</dict>
 		<key>2F5FB95991F59C676C0DB4C5</key>
 		<dict>
 			<key>isa</key>
@@ -45,6 +63,42 @@
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>2F5FB95991F59C676C0DB4C5</string>
+		</dict>
+		<key>B3B21E6B90009077869A25F5</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>Rhove/Core/Backend/CommunityAPI.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>4D2FF7B4CF89914BD1BD5CF8</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>B3B21E6B90009077869A25F5</string>
+		</dict>
+		<key>C83D33F9DF2F6307D837EEDD</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>Rhove/Core/Backend/CommunityModels.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>8FF1F59BF9301ABA177641D2</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>C83D33F9DF2F6307D837EEDD</string>
 		</dict>
 		<key>431F4FE26F6F1E08697BF156</key>
 		<dict>
@@ -154,6 +208,24 @@
 			<key>fileRef</key>
 			<string>B5EAB90C32607068D034F2FB</string>
 		</dict>
+		<key>B5F56208D84C5E3D8D262223</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>Rhove/Services/AppServices.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>1880280F90A50B048D6D6A8D</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>B5F56208D84C5E3D8D262223</string>
+		</dict>
 		<key>EF9A831FE841C162B6C23ADF</key>
 		<dict>
 			<key>isa</key>
@@ -171,6 +243,24 @@
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>EF9A831FE841C162B6C23ADF</string>
+		</dict>
+		<key>AE53563C4C9DE56F78FF2C47</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>Rhove/Services/HikeRecorder.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>D1DABEB32D64A451AC9278A4</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>AE53563C4C9DE56F78FF2C47</string>
 		</dict>
 		<key>3B4C026D5B80AD134E8F413A</key>
 		<dict>
@@ -190,6 +280,78 @@
 			<key>fileRef</key>
 			<string>3B4C026D5B80AD134E8F413A</string>
 		</dict>
+		<key>E6ECEFB04D1C0345F6090C7E</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>Rhove/Services/StubBackend.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>B40ED12AF7431CE44494FEB0</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>E6ECEFB04D1C0345F6090C7E</string>
+		</dict>
+		<key>B5DB16170465405589E0509C</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>Rhove/Views/AccountSettingsView.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>5D51980FBCE6AAE335F49BAD</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>B5DB16170465405589E0509C</string>
+		</dict>
+		<key>AB15B25524F21921983E2BFF</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>Rhove/Views/AdminViews.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>B4ECA46324ED729B0BA2F1CD</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>AB15B25524F21921983E2BFF</string>
+		</dict>
+		<key>139FD0B5ACABAB9AF742FE3E</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>Rhove/Views/CommunityViews.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>BBF0F2E610E08A95DAF088B5</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>139FD0B5ACABAB9AF742FE3E</string>
+		</dict>
 		<key>77422FB577968372B95C5172</key>
 		<dict>
 			<key>isa</key>
@@ -207,6 +369,42 @@
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>77422FB577968372B95C5172</string>
+		</dict>
+		<key>AF61E04F5AFC4A37065D595A</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>Rhove/Views/EditProfileView.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>336BE5A10CF74B462E335391</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>AF61E04F5AFC4A37065D595A</string>
+		</dict>
+		<key>47D46D9320005D76AC8E56BA</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>Rhove/Views/EventViews.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>097B39D269E9E48B278299B3</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>47D46D9320005D76AC8E56BA</string>
 		</dict>
 		<key>B1AEC3FF71F08C653482199D</key>
 		<dict>
@@ -226,6 +424,24 @@
 			<key>fileRef</key>
 			<string>B1AEC3FF71F08C653482199D</string>
 		</dict>
+		<key>A1BF388126CA19B1CA55EE6D</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>Rhove/Views/HikeViews.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>7606B8E245506E17E06A7074</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>A1BF388126CA19B1CA55EE6D</string>
+		</dict>
 		<key>D44D0395F3E9F2475DDE01A2</key>
 		<dict>
 			<key>isa</key>
@@ -243,6 +459,24 @@
 			<string>PBXBuildFile</string>
 			<key>fileRef</key>
 			<string>D44D0395F3E9F2475DDE01A2</string>
+		</dict>
+		<key>982EFBC33384C8E25AA0DBE6</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>Rhove/Views/MessageViews.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>B1AB7174395E71DD54601E27</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>982EFBC33384C8E25AA0DBE6</string>
 		</dict>
 		<key>99FC0CE6A327720FEB416C9D</key>
 		<dict>
@@ -485,18 +719,31 @@
 			<key>children</key>
 			<array>
 				<string>65C610E6AFA7DDFD788272EB</string>
+				<string>0C8ACFB9D7925B516E0C3EDD</string>
 				<string>2F5FB95991F59C676C0DB4C5</string>
+				<string>B3B21E6B90009077869A25F5</string>
+				<string>C83D33F9DF2F6307D837EEDD</string>
 				<string>431F4FE26F6F1E08697BF156</string>
 				<string>7378E4C034DAE5D0DB4515AF</string>
 				<string>6023DC474D5D015292A5F961</string>
 				<string>45F1D599ABEFF831FB8ED815</string>
 				<string>D4E3421A8AC85CD556B7A214</string>
 				<string>B5EAB90C32607068D034F2FB</string>
+				<string>B5F56208D84C5E3D8D262223</string>
 				<string>EF9A831FE841C162B6C23ADF</string>
+				<string>AE53563C4C9DE56F78FF2C47</string>
 				<string>3B4C026D5B80AD134E8F413A</string>
+				<string>E6ECEFB04D1C0345F6090C7E</string>
+				<string>B5DB16170465405589E0509C</string>
+				<string>AB15B25524F21921983E2BFF</string>
+				<string>139FD0B5ACABAB9AF742FE3E</string>
 				<string>77422FB577968372B95C5172</string>
+				<string>AF61E04F5AFC4A37065D595A</string>
+				<string>47D46D9320005D76AC8E56BA</string>
 				<string>B1AEC3FF71F08C653482199D</string>
+				<string>A1BF388126CA19B1CA55EE6D</string>
 				<string>D44D0395F3E9F2475DDE01A2</string>
+				<string>982EFBC33384C8E25AA0DBE6</string>
 				<string>99FC0CE6A327720FEB416C9D</string>
 				<string>CAD20827F1FD37E4957A2ED6</string>
 				<string>188B1F4985A2FD21E07A06E6</string>
@@ -627,6 +874,8 @@
 				<string>Automatic</string>
 				<key>GENERATE_INFOPLIST_FILE</key>
 				<string>YES</string>
+				<key>INFOPLIST_FILE</key>
+				<string>Rhove/Info.plist</string>
 				<key>ASSETCATALOG_COMPILER_APPICON_NAME</key>
 				<string>AppIcon</string>
 				<key>INFOPLIST_KEY_CFBundleDisplayName</key>
@@ -674,6 +923,8 @@
 				<string>Automatic</string>
 				<key>GENERATE_INFOPLIST_FILE</key>
 				<string>YES</string>
+				<key>INFOPLIST_FILE</key>
+				<string>Rhove/Info.plist</string>
 				<key>ASSETCATALOG_COMPILER_APPICON_NAME</key>
 				<string>AppIcon</string>
 				<key>INFOPLIST_KEY_CFBundleDisplayName</key>
@@ -794,18 +1045,31 @@
 			<key>files</key>
 			<array>
 				<string>C96CCF0C8347ADC3971463AC</string>
+				<string>2B2303301588E2E9A989A635</string>
 				<string>2376719276B5737F80B6397D</string>
+				<string>4D2FF7B4CF89914BD1BD5CF8</string>
+				<string>8FF1F59BF9301ABA177641D2</string>
 				<string>FE7B8721768632949F5BF589</string>
 				<string>890CCA85BA06C558BCD5BDFD</string>
 				<string>14579AC3D41885223F9C9091</string>
 				<string>191093BF92AD4EA3FB876A77</string>
 				<string>23B0A5CE776EC27B7132219A</string>
 				<string>CB58E20963AAF3546745F45B</string>
+				<string>1880280F90A50B048D6D6A8D</string>
 				<string>9B7BF92B5F087D245735EC91</string>
+				<string>D1DABEB32D64A451AC9278A4</string>
 				<string>39FEAC5B73443CA303C45C94</string>
+				<string>B40ED12AF7431CE44494FEB0</string>
+				<string>5D51980FBCE6AAE335F49BAD</string>
+				<string>B4ECA46324ED729B0BA2F1CD</string>
+				<string>BBF0F2E610E08A95DAF088B5</string>
 				<string>045CCF5F89E009FAC4EEE2E7</string>
+				<string>336BE5A10CF74B462E335391</string>
+				<string>097B39D269E9E48B278299B3</string>
 				<string>D5A60A070C825EAD89EB5187</string>
+				<string>7606B8E245506E17E06A7074</string>
 				<string>EB01D03028F4D79BA214738C</string>
+				<string>B1AB7174395E71DD54601E27</string>
 				<string>AFF4A3EC9FFF59E24840F1CC</string>
 				<string>75E3A3CA39CF9D0263208C18</string>
 				<string>8ADC544640B85374E29B087C</string>

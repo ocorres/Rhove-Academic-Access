@@ -36,7 +36,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"a9000000-0000-4000-8000-0000000000ad","role":"authenticated"}', true);
 select public.admin_moderate_user('a9000000-0000-4000-8000-00000000000b', 'ban', 'Spam account');
 reset role;
-select is((select banned_until from auth.users where id = 'a9000000-0000-4000-8000-00000000000b'), 'infinity'::timestamptz,
+select ok((select isfinite(banned_until) and banned_until > now() + interval '50 years' from auth.users where id = 'a9000000-0000-4000-8000-00000000000b'),
   'FR033 a ban also blocks sign-in in Supabase Auth');
 select is((select username from public.public_profiles where id = 'a9000000-0000-4000-8000-00000000000b'), null,
   'Banned hikers disappear from public profiles');

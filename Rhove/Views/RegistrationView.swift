@@ -62,6 +62,8 @@ struct RegistrationView: View {
     @State private var confirmation = ""
     @State private var errors: [String: String] = [:]
     @State private var busy = false
+    @State private var confirmationSent = false
+    @Environment(\.dismiss) private var dismiss
     @FocusState private var focusedField: Field?
     var body: some View {
         Form {
@@ -121,6 +123,11 @@ struct RegistrationView: View {
             }.listRowBackground(Color.clear)
         }.scrollContentBackground(.hidden).background(RhoveTheme.cream)
             .scrollDismissesKeyboard(.interactively)
+            .alert("Check your email", isPresented: $confirmationSent) {
+                Button("OK") { dismiss() }
+            } message: {
+                Text("We sent a link to confirm your account. Open it on any device, then come back and log in.")
+            }
             .navigationTitle(store.isCloud ? "Sign Up" : "Create Profile").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
@@ -146,6 +153,9 @@ struct RegistrationView: View {
             let message = await store.signUp(name: name, username: username, email: email, password: password)
             busy = false
             guard let message else { password = ""; confirmation = ""; onRegister(); return }
+            if message == BackendError.confirmationRequired.userMessage {
+                password = ""; confirmation = ""; confirmationSent = true; return
+            }
             let lower = message.lowercased()
             let field = lower.contains("username") ? "username" : lower.contains("email") ? "email"
                 : lower.contains("password") ? "password" : "form"
@@ -182,6 +192,8 @@ struct LoginView: View {
             Section {
                 PrimaryButton(title: busy ? "Logging In…" : "Log In") { logIn() }
                     .disabled(busy).accessibilityIdentifier("login.submit")
+                NavigationLink("Forgot password?") { ForgotPasswordView(email: email) }
+                    .accessibilityIdentifier("login.forgot")
             }.listRowBackground(Color.clear)
         }.scrollContentBackground(.hidden).background(RhoveTheme.cream)
             .navigationTitle("Log In").navigationBarTitleDisplayMode(.inline)
