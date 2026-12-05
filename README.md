@@ -33,12 +33,12 @@ supabase db reset
 supabase test db
 ```
 
-For iOS, open Rhove.xcodeproj in Xcode and choose the Rhove scheme and an iPhone simulator (iOS 17+). **The original binary logo, photos and video are not yet included in this source-only transfer. Restore these original bundled assets before building the unmodified Xcode project or running media-dependent UI tests.** See [MEDIA_CREDITS.md](MEDIA_CREDITS.md) for attribution. The academic snapshot has not been independently built or tested.
+For iOS, open Rhove.xcodeproj in Xcode and choose the Rhove scheme and an iPhone simulator (iOS 17+). Bundled logo, illustrative trail photos and video are included for the iOS build and media-dependent UI tests. See [MEDIA_CREDITS.md](MEDIA_CREDITS.md) for attribution. The academic snapshot has not been independently built or tested.
 
 The academic app defaults to local demo mode. For a separately authorized Supabase project, set RHOVE_SUPABASE_URL and RHOVE_SUPABASE_PUBLISHABLE_KEY in the Xcode Run scheme environment. Do not use a secret or service-role key. Local demo authentication is simulated. Database schema coverage does not imply all database features have app screens.
 
 ## Scope and status
 
-Included: application source, build definitions, test source, database schema and selected technical documentation. Excluded: private development history, internal founder notes, hosted credentials, hosted account setup scripts, and unrelated development branches. Original binary assets and separately submitted course PDFs are not included in this transfer. The academic access notice remains a draft; no university acceptance is implied.
+Included: application source, build definitions, test source, database schema and selected technical documentation. Excluded: private development history, internal founder notes, hosted credentials, hosted account setup scripts, and unrelated development branches. Separately submitted course PDFs are not included in this transfer. The academic access notice remains a draft; no university acceptance is implied.
 
 Copyright © 2026 the respective Rhove copyright owners. All rights reserved, subject to third-party licenses and applicable law.
